@@ -68,7 +68,7 @@ export async function signUpWithEmail(
       level: "professional",
       mode: "study",
       subject: "all",
-      questionCount: 20,
+      questionCount: 0,
     });
     return { user: data.user, needsEmailConfirmation: false, error: null };
   }

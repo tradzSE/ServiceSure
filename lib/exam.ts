@@ -13,11 +13,44 @@ export function getAvailableQuestions(
   });
 }
 
+function shuffleQuestionOptions(
+  question: Question,
+  rng: () => number
+): Question {
+  const indexed = question.options.map((text, idx) => ({
+    text,
+    isCorrect: idx === question.correctIndex,
+  }));
+  for (let i = indexed.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [indexed[i], indexed[j]] = [indexed[j], indexed[i]];
+  }
+  const nextCorrectIndex = indexed.findIndex((item) => item.isCorrect);
+  const options: readonly [string, string, string, string] = [
+    indexed[0]?.text ?? question.options[0],
+    indexed[1]?.text ?? question.options[1],
+    indexed[2]?.text ?? question.options[2],
+    indexed[3]?.text ?? question.options[3],
+  ];
+  const validCorrectIndex: 0 | 1 | 2 | 3 =
+    nextCorrectIndex === 0 ||
+    nextCorrectIndex === 1 ||
+    nextCorrectIndex === 2 ||
+    nextCorrectIndex === 3
+      ? nextCorrectIndex
+      : question.correctIndex;
+  return {
+    ...question,
+    options,
+    correctIndex: validCorrectIndex,
+  };
+}
+
 export function shuffleQuestions(
   items: Question[],
   rng: () => number = Math.random
 ): Question[] {
-  const copy = [...items];
+  const copy = items.map((q) => shuffleQuestionOptions(q, rng));
   for (let i = copy.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
     [copy[i], copy[j]] = [copy[j], copy[i]];

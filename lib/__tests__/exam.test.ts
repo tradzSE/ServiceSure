@@ -45,6 +45,22 @@ describe("Exam Engine", () => {
     expect(new Set(picked.map((q) => q.id)).size).toBe(15);
   });
 
+  it("returns all shuffled questions and preserves correct option mapping when questionCount is 0", () => {
+    const pool = getAvailableQuestions("professional", "all");
+    const picked = buildExamQuestions({
+      level: "professional",
+      mode: "study",
+      subject: "all",
+      questionCount: 0,
+    });
+    expect(picked).toHaveLength(pool.length);
+    const byId = new Map(pool.map((q) => [q.id, q]));
+    for (const q of picked) {
+      const original = byId.get(q.id)!;
+      expect(q.options[q.correctIndex]).toBe(original.options[original.correctIndex]);
+    }
+  });
+
   it("evaluates passing threshold at 80.00%", () => {
     const questions = getAvailableQuestions("professional", "all").slice(0, 10);
     const passingAnswers: Record<string, number> = {};

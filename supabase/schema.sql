@@ -40,7 +40,7 @@ create table if not exists public.player_profiles (
   exam_level text not null default 'professional' check (exam_level in ('professional', 'subprofessional')),
   exam_mode text not null default 'study' check (exam_mode in ('study', 'timed')),
   exam_subject text not null default 'all',
-  question_count integer not null default 20,
+  question_count integer not null default 0,
   updated_at timestamptz not null default now()
 );
 

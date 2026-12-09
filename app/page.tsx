@@ -15,7 +15,7 @@ import { SavedItemsView } from "@/components/SavedItemsView";
 import { SettingsView } from "@/components/SettingsView";
 import { StudyGuideView } from "@/components/StudyGuideView";
 import { getCurrentUser, signOutUser } from "@/lib/auth";
-import { buildExamQuestions, evaluateExam } from "@/lib/exam";
+import { buildExamQuestions, evaluateExam, shuffleQuestions } from "@/lib/exam";
 import { getSupabaseClient } from "@/lib/supabase";
 import {
   DEFAULT_AVATAR,
@@ -46,7 +46,7 @@ const DEFAULT_CONFIG: ExamConfig = {
   level: "professional",
   mode: "study",
   subject: "all",
-  questionCount: 20,
+  questionCount: 0,
 };
 
 export default function HomePage() {
@@ -110,7 +110,9 @@ export default function HomePage() {
       setPreloaderVisible(true);
 
       setTimeout(() => {
-        const picked = customQuestions ?? buildExamQuestions(nextConfig);
+        const picked = customQuestions
+          ? shuffleQuestions(customQuestions)
+          : buildExamQuestions(nextConfig);
         setConfig(nextConfig);
         setQuestions(picked);
         setAnswers({});
@@ -357,7 +359,7 @@ export default function HomePage() {
                 level: room.level,
                 mode: "study",
                 subject: "all",
-                questionCount: 20,
+                questionCount: config.questionCount,
               },
               undefined,
               room,

@@ -45,11 +45,13 @@ export function SettingsView({
   const poolSize = getAvailableQuestions(level, effectiveSubject).length;
   const fullPoolCount = getAvailableQuestions(level, "all").length;
 
-  const countOptions = [5, 10, 20, poolSize].filter(
+  const countOptions = [10, 20, 40, poolSize].filter(
     (v, idx, arr) => v > 0 && v <= poolSize && arr.indexOf(v) === idx
   );
   const effectiveCount =
-    questionCount > poolSize || !countOptions.includes(questionCount)
+    questionCount <= 0 ||
+    questionCount > poolSize ||
+    !countOptions.includes(questionCount)
       ? poolSize
       : questionCount;
 

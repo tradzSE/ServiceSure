@@ -31,7 +31,7 @@ const DEFAULT_PROFILE_CONFIG: ExamConfig = {
   level: "professional",
   mode: "study",
   subject: "all",
-  questionCount: 20,
+  questionCount: 0,
 };
 
 function getLocalStorageKey(userId: string): string {
@@ -103,7 +103,10 @@ export async function fetchRemoteProfile(): Promise<PlayerProfile | null> {
           : "professional",
       mode: data.exam_mode === "timed" ? "timed" : "study",
       subject: data.exam_subject || "all",
-      questionCount: Number(data.question_count) || 20,
+      questionCount:
+        data.question_count === null || data.question_count === undefined
+          ? 0
+          : Number(data.question_count),
     },
   };
 
