@@ -1,7 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { IconBook, IconCheck, IconClock } from "@tabler/icons-react";
+import {
+  IconArrowLeft,
+  IconBook,
+  IconCheck,
+  IconClock,
+  IconPlayerPlay,
+} from "@tabler/icons-react";
 import {
   formatDuration,
   getAvailableQuestions,
@@ -21,6 +27,8 @@ interface SettingsViewProps {
     displayName: string,
     shirtColor: string
   ) => void;
+  onStartExam?: (nextConfig: ExamConfig) => void;
+  onBackToMenu?: () => void;
 }
 
 export function SettingsView({
@@ -28,6 +36,8 @@ export function SettingsView({
   initialDisplayName,
   initialShirtColor,
   onSaveSettings,
+  onStartExam,
+  onBackToMenu,
 }: SettingsViewProps) {
   const [level, setLevel] = useState<ExamLevel>(config.level);
   const [mode, setMode] = useState<ExamMode>(config.mode);
@@ -60,7 +70,7 @@ export function SettingsView({
     setSavedToast(false);
   };
 
-  const handleSave = async () => {
+  const persistCurrentSettings = async (): Promise<ExamConfig> => {
     setSaving(true);
     const nextConfig: ExamConfig = {
       level,
@@ -75,8 +85,18 @@ export function SettingsView({
     );
     onSaveSettings(saved.config, saved.displayName, saved.shirtColor);
     setSaving(false);
+    return saved.config;
+  };
+
+  const handleSave = async () => {
+    await persistCurrentSettings();
     setSavedToast(true);
-    setTimeout(() => setSavedToast(false), 2000);
+    setTimeout(() => setSavedToast(false), 3500);
+  };
+
+  const handleSaveAndStart = async () => {
+    const savedConfig = await persistCurrentSettings();
+    onStartExam?.(savedConfig);
   };
 
   return (
@@ -289,7 +309,11 @@ export function SettingsView({
               type="button"
               disabled={saving}
               onClick={handleSave}
-              className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-cobalt px-5 py-2.5 font-display text-sm font-semibold text-white transition-colors hover:bg-cobalt-hover active:translate-y-px disabled:opacity-60"
+              className={`inline-flex min-h-11 items-center gap-2 rounded-lg px-5 py-2.5 font-display text-sm font-semibold transition-colors active:translate-y-px disabled:opacity-60 ${
+                savedToast
+                  ? "border border-pass-border bg-pass-bg text-pass"
+                  : "bg-cobalt text-white hover:bg-cobalt-hover"
+              }`}
             >
               {savedToast && <IconCheck size={16} stroke={2} />}
               <span>
@@ -300,10 +324,26 @@ export function SettingsView({
                   : "Save Settings"}
               </span>
             </button>
-            {savedToast && (
-              <span className="text-xs font-medium text-pass">
-                Saved to your profile. Use Start Exam or Exam Rooms to begin.
-              </span>
+            {onStartExam && (
+              <button
+                type="button"
+                disabled={saving}
+                onClick={handleSaveAndStart}
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-cobalt px-5 py-2.5 font-display text-sm font-semibold text-white transition-colors hover:bg-cobalt-hover active:translate-y-px disabled:opacity-60"
+              >
+                <IconPlayerPlay size={16} stroke={2} />
+                <span>{savedToast ? "Start Exam Now" : "Save & Start Exam"}</span>
+              </button>
+            )}
+            {onBackToMenu && (
+              <button
+                type="button"
+                onClick={onBackToMenu}
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-rule bg-paper/70 px-4 py-2.5 font-display text-sm font-medium text-ink transition-colors hover:border-rule-strong hover:bg-paper"
+              >
+                <IconArrowLeft size={16} stroke={1.85} />
+                <span>Back to Menu</span>
+              </button>
             )}
           </div>
         </section>

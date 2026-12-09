@@ -393,6 +393,8 @@ export default function HomePage() {
             setDisplayName(nextName);
             setShirtColor(nextShirt);
           }}
+          onStartExam={(nextConfig) => handleAutoStartExam(nextConfig)}
+          onBackToMenu={() => setActivePanel(null)}
         />
       )}
 
