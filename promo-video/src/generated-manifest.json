@@ -1,0 +1,357 @@
+{
+  "totalDurationSec": 26.16,
+  "scenes": [
+    {
+      "id": "menu",
+      "image": "assets/01-menu.png",
+      "badge": "Free 3D CSE Reviewer",
+      "title": "ServiceSure",
+      "subtitle": "Philippine Civil Service Exam",
+      "zoomTarget": {
+        "scale": 1.14,
+        "x": 58,
+        "y": 45
+      },
+      "line": "Meet ServiceSure, a free 3D reviewer for the Philippine Civil Service Exam."
+    },
+    {
+      "id": "settings",
+      "image": "assets/02-settings.png",
+      "badge": "150 Balanced Items",
+      "title": "Prof & Subprof",
+      "subtitle": "Shuffled Questions & Choices",
+      "zoomTarget": {
+        "scale": 1.26,
+        "x": 46,
+        "y": 74
+      },
+      "line": "Select Professional or Subprofessional level and practice 150 balanced items."
+    },
+    {
+      "id": "guide",
+      "image": "assets/04-guide.png",
+      "badge": "Verified Sources",
+      "title": "Legal & CSC Basis",
+      "subtitle": "1987 Constitution & R.A. 6713",
+      "zoomTarget": {
+        "scale": 1.18,
+        "x": 50,
+        "y": 55
+      },
+      "line": "Read clear explanations backed by the 1987 Constitution and CSC guidelines."
+    },
+    {
+      "id": "customize",
+      "image": "assets/03-customize.png",
+      "badge": "3D Avatar",
+      "title": "Custom Examinee",
+      "subtitle": "Floating Name & Look Tracking",
+      "zoomTarget": {
+        "scale": 1.22,
+        "x": 66,
+        "y": 48
+      },
+      "line": "Customize your 3D avatar and join shared classrooms with live room chat."
+    },
+    {
+      "id": "classroom",
+      "image": "assets/05-classroom.png",
+      "badge": "Pomodoro Break",
+      "title": "5-Min Free Roam",
+      "subtitle": "Walk & Hydrate Every 15 Mins",
+      "zoomTarget": {
+        "scale": 1.24,
+        "x": 35,
+        "y": 52
+      },
+      "line": "Take a five-minute water break every 15 minutes. Try the beta today."
+    }
+  ],
+  "words": [
+    {
+      "word": "Meet",
+      "startSec": 0.1,
+      "durationSec": 0.2625
+    },
+    {
+      "word": "ServiceSure",
+      "startSec": 0.375,
+      "durationSec": 0.65
+    },
+    {
+      "word": "a",
+      "startSec": 1.3625,
+      "durationSec": 0.025
+    },
+    {
+      "word": "free",
+      "startSec": 1.4,
+      "durationSec": 0.275
+    },
+    {
+      "word": "3D",
+      "startSec": 1.6875,
+      "durationSec": 0.4875
+    },
+    {
+      "word": "reviewer",
+      "startSec": 2.1875,
+      "durationSec": 0.45
+    },
+    {
+      "word": "for",
+      "startSec": 2.65,
+      "durationSec": 0.1125
+    },
+    {
+      "word": "the",
+      "startSec": 2.775,
+      "durationSec": 0.075
+    },
+    {
+      "word": "Philippine",
+      "startSec": 2.8625,
+      "durationSec": 0.625
+    },
+    {
+      "word": "Civil",
+      "startSec": 3.5,
+      "durationSec": 0.3
+    },
+    {
+      "word": "Service",
+      "startSec": 3.8125,
+      "durationSec": 0.3625
+    },
+    {
+      "word": "Exam",
+      "startSec": 4.1875,
+      "durationSec": 0.45
+    },
+    {
+      "word": "Select",
+      "startSec": 5,
+      "durationSec": 0.4
+    },
+    {
+      "word": "Professional",
+      "startSec": 5.4125,
+      "durationSec": 0.65
+    },
+    {
+      "word": "or",
+      "startSec": 6.075,
+      "durationSec": 0.1
+    },
+    {
+      "word": "Subprofessional",
+      "startSec": 6.1875,
+      "durationSec": 0.8125
+    },
+    {
+      "word": "level",
+      "startSec": 7.0125,
+      "durationSec": 0.3125
+    },
+    {
+      "word": "and",
+      "startSec": 7.3375,
+      "durationSec": 0.0875
+    },
+    {
+      "word": "practice",
+      "startSec": 7.4375,
+      "durationSec": 0.5125
+    },
+    {
+      "word": "150",
+      "startSec": 7.9625,
+      "durationSec": 0.8875
+    },
+    {
+      "word": "balanced",
+      "startSec": 8.8625,
+      "durationSec": 0.475
+    },
+    {
+      "word": "items",
+      "startSec": 9.35,
+      "durationSec": 0.4625
+    },
+    {
+      "word": "Read",
+      "startSec": 10.175,
+      "durationSec": 0.275
+    },
+    {
+      "word": "clear",
+      "startSec": 10.4625,
+      "durationSec": 0.2375
+    },
+    {
+      "word": "explanations",
+      "startSec": 10.7125,
+      "durationSec": 0.75
+    },
+    {
+      "word": "backed",
+      "startSec": 11.475,
+      "durationSec": 0.3125
+    },
+    {
+      "word": "by",
+      "startSec": 11.8,
+      "durationSec": 0.1125
+    },
+    {
+      "word": "the",
+      "startSec": 11.925,
+      "durationSec": 0.075
+    },
+    {
+      "word": "1987",
+      "startSec": 12.0125,
+      "durationSec": 1.1125
+    },
+    {
+      "word": "Constitution",
+      "startSec": 13.1375,
+      "durationSec": 0.825
+    },
+    {
+      "word": "and",
+      "startSec": 14,
+      "durationSec": 0.125
+    },
+    {
+      "word": "CSC",
+      "startSec": 14.1375,
+      "durationSec": 0.65
+    },
+    {
+      "word": "guidelines",
+      "startSec": 14.8,
+      "durationSec": 0.675
+    },
+    {
+      "word": "Customize",
+      "startSec": 15.8375,
+      "durationSec": 0.6125
+    },
+    {
+      "word": "your",
+      "startSec": 16.4625,
+      "durationSec": 0.1
+    },
+    {
+      "word": "3D",
+      "startSec": 16.575,
+      "durationSec": 0.5125
+    },
+    {
+      "word": "avatar",
+      "startSec": 17.1,
+      "durationSec": 0.6
+    },
+    {
+      "word": "and",
+      "startSec": 17.8125,
+      "durationSec": 0.0875
+    },
+    {
+      "word": "join",
+      "startSec": 17.9125,
+      "durationSec": 0.325
+    },
+    {
+      "word": "shared",
+      "startSec": 18.25,
+      "durationSec": 0.3375
+    },
+    {
+      "word": "classrooms",
+      "startSec": 18.6,
+      "durationSec": 0.6
+    },
+    {
+      "word": "with",
+      "startSec": 19.2125,
+      "durationSec": 0.1375
+    },
+    {
+      "word": "live",
+      "startSec": 19.3625,
+      "durationSec": 0.325
+    },
+    {
+      "word": "room",
+      "startSec": 19.7,
+      "durationSec": 0.1625
+    },
+    {
+      "word": "chat",
+      "startSec": 19.875,
+      "durationSec": 0.3375
+    },
+    {
+      "word": "Take",
+      "startSec": 20.575,
+      "durationSec": 0.225
+    },
+    {
+      "word": "a",
+      "startSec": 20.8125,
+      "durationSec": 0.05
+    },
+    {
+      "word": "five-minute",
+      "startSec": 20.875,
+      "durationSec": 0.55
+    },
+    {
+      "word": "water",
+      "startSec": 21.4375,
+      "durationSec": 0.325
+    },
+    {
+      "word": "break",
+      "startSec": 21.775,
+      "durationSec": 0.275
+    },
+    {
+      "word": "every",
+      "startSec": 22.1875,
+      "durationSec": 0.225
+    },
+    {
+      "word": "15",
+      "startSec": 22.425,
+      "durationSec": 0.4375
+    },
+    {
+      "word": "minutes",
+      "startSec": 22.875,
+      "durationSec": 0.425
+    },
+    {
+      "word": "Try",
+      "startSec": 23.6625,
+      "durationSec": 0.2625
+    },
+    {
+      "word": "the",
+      "startSec": 23.9375,
+      "durationSec": 0.075
+    },
+    {
+      "word": "beta",
+      "startSec": 24.025,
+      "durationSec": 0.25
+    },
+    {
+      "word": "today",
+      "startSec": 24.2875,
+      "durationSec": 0.3
+    }
+  ]
+}
