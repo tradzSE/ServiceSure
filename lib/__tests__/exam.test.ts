@@ -31,6 +31,16 @@ describe("CSE Question Bank", () => {
     expect(getAvailableQuestions("professional", "analytical").length).toBeGreaterThan(0);
     expect(getAvailableQuestions("subprofessional", "clerical").length).toBeGreaterThan(0);
   });
+
+  it("provides a balanced 150-item pool per exam level", () => {
+    expect(getAvailableQuestions("professional", "all")).toHaveLength(150);
+    expect(getAvailableQuestions("subprofessional", "all")).toHaveLength(150);
+    expect(getAvailableQuestions("professional", "general-info")).toHaveLength(20);
+    expect(getAvailableQuestions("professional", "verbal")).toHaveLength(45);
+    expect(getAvailableQuestions("professional", "numerical")).toHaveLength(45);
+    expect(getAvailableQuestions("professional", "analytical")).toHaveLength(40);
+    expect(getAvailableQuestions("subprofessional", "clerical")).toHaveLength(40);
+  });
 });
 
 describe("Exam Engine", () => {

@@ -45,15 +45,11 @@ export function SettingsView({
   const poolSize = getAvailableQuestions(level, effectiveSubject).length;
   const fullPoolCount = getAvailableQuestions(level, "all").length;
 
-  const countOptions = [10, 20, 40, poolSize].filter(
+  const countOptions = [20, 40, 75, 100, poolSize].filter(
     (v, idx, arr) => v > 0 && v <= poolSize && arr.indexOf(v) === idx
   );
   const effectiveCount =
-    questionCount <= 0 ||
-    questionCount > poolSize ||
-    !countOptions.includes(questionCount)
-      ? poolSize
-      : questionCount;
+    questionCount <= 0 || questionCount > poolSize ? poolSize : questionCount;
 
   const handleLevelChange = (nextLevel: ExamLevel) => {
     setLevel(nextLevel);
@@ -234,10 +230,13 @@ export function SettingsView({
           </div>
 
           <div className="border-t border-rule pt-4">
-            <label className="block font-display text-xs font-semibold text-ink">
-              Item Count
+            <label
+              htmlFor="custom-item-count"
+              className="block font-display text-xs font-semibold text-ink"
+            >
+              Item Count (1 to {poolSize})
             </label>
-            <div className="mt-2 flex flex-wrap gap-2">
+            <div className="mt-2 flex flex-wrap items-center gap-2">
               {countOptions.map((count) => {
                 const active = effectiveCount === count;
                 const label =
@@ -247,7 +246,7 @@ export function SettingsView({
                     key={count}
                     type="button"
                     onClick={() => {
-                      setQuestionCount(count);
+                      setQuestionCount(count === poolSize ? 0 : count);
                       setSavedToast(false);
                     }}
                     aria-pressed={active}
@@ -261,6 +260,27 @@ export function SettingsView({
                   </button>
                 );
               })}
+              <div className="flex items-center gap-1.5">
+                <input
+                  id="custom-item-count"
+                  type="number"
+                  min={1}
+                  max={poolSize}
+                  value={effectiveCount}
+                  onChange={(e) => {
+                    const parsed = Number.parseInt(e.target.value, 10);
+                    if (Number.isNaN(parsed)) {
+                      setQuestionCount(1);
+                    } else {
+                      setQuestionCount(Math.min(poolSize, Math.max(1, parsed)));
+                    }
+                    setSavedToast(false);
+                  }}
+                  aria-label="Custom item count"
+                  className="h-9 w-20 rounded-lg border border-rule bg-paper/60 px-2.5 text-center font-mono text-xs sm:text-sm tabular-nums text-ink focus:border-cobalt focus:outline-none"
+                />
+                <span className="text-xs text-ink-muted">custom</span>
+              </div>
             </div>
           </div>
 
