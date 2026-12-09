@@ -34,7 +34,13 @@ interface ExamRoom3DProps {
   roomSeats?: RoomSeat[] | null;
   remoteLooks?: Record<number, { yaw: number; pitch: number }>;
   remoteWaterBreaks?: Record<number, boolean>;
+  remoteRoams?: Record<
+    number,
+    { x: number; z: number; yaw: number; moving: boolean }
+  >;
   onLookChange?: (yaw: number, pitch: number) => void;
+  onRoamChange?: (x: number, z: number, yaw: number, moving: boolean) => void;
+  onNearDispenserChange?: (near: boolean) => void;
   onPaperClick?: () => void;
   paperContent: ReactNode;
 }
@@ -350,7 +356,10 @@ export function ExamRoom3D({
   roomSeats = null,
   remoteLooks,
   remoteWaterBreaks,
+  remoteRoams,
   onLookChange,
+  onRoamChange,
+  onNearDispenserChange,
   onPaperClick,
   paperContent,
 }: ExamRoom3DProps) {
@@ -361,8 +370,11 @@ export function ExamRoom3D({
 
   const onPaperClickRef = useRef(onPaperClick);
   const onLookChangeRef = useRef(onLookChange);
+  const onRoamChangeRef = useRef(onRoamChange);
+  const onNearDispenserRef = useRef(onNearDispenserChange);
   const remoteLooksRef = useRef(remoteLooks);
   const remoteWaterBreaksRef = useRef(remoteWaterBreaks);
+  const remoteRoamsRef = useRef(remoteRoams);
 
   const stateRef = useRef({
     questionIndex,
@@ -390,8 +402,11 @@ export function ExamRoom3D({
   useEffect(() => {
     onPaperClickRef.current = onPaperClick;
     onLookChangeRef.current = onLookChange;
+    onRoamChangeRef.current = onRoamChange;
+    onNearDispenserRef.current = onNearDispenserChange;
     remoteLooksRef.current = remoteLooks;
     remoteWaterBreaksRef.current = remoteWaterBreaks;
+    remoteRoamsRef.current = remoteRoams;
     roomSeatsRef.current = roomSeats;
   });
 
@@ -407,7 +422,11 @@ export function ExamRoom3D({
   }, [isSubmitting]);
 
   useEffect(() => {
+    const wasOnBreak = stateRef.current.isOnWaterBreak;
     stateRef.current.isOnWaterBreak = isOnWaterBreak;
+    if (!wasOnBreak && isOnWaterBreak) {
+      stateRef.current.waterBreakProgress = 0;
+    }
   }, [isOnWaterBreak]);
 
   useEffect(() => {
@@ -963,6 +982,25 @@ export function ExamRoom3D({
       window.addEventListener("touchcancel", endDrag);
     }
 
+    const pressedKeys = new Set<string>();
+    const onRoamKeyDown = (e: KeyboardEvent) => {
+      if (
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement ||
+        (e.target instanceof HTMLElement && e.target.isContentEditable)
+      ) {
+        return;
+      }
+      pressedKeys.add(e.key.toLowerCase());
+    };
+    const onRoamKeyUp = (e: KeyboardEvent) => {
+      pressedKeys.delete(e.key.toLowerCase());
+    };
+    if (!contained) {
+      window.addEventListener("keydown", onRoamKeyDown);
+      window.addEventListener("keyup", onRoamKeyUp);
+    }
+
     const handleResize = () => {
       if (!webglContainer || !cssContainer) return;
       const w = webglContainer.clientWidth;
@@ -988,6 +1026,10 @@ export function ExamRoom3D({
     let lastLookEmitMs = 0;
     let lastSentYaw = 0;
     let lastSentPitch = -0.18;
+    let lastRoamEmitMs = 0;
+    let wasRoamActive = false;
+    let wasNearDispenser = false;
+    const roamPos = { x: pSeatX, z: pSeatZ + 0.65 };
 
     const animate = () => {
       animId = requestAnimationFrame(animate);
@@ -1031,20 +1073,22 @@ export function ExamRoom3D({
         const isRemoteBreak = Boolean(
           remoteWaterBreaksRef.current?.[npc.seatNumber]
         );
+        const remoteRoam = remoteRoamsRef.current?.[npc.seatNumber];
         if (isRemoteBreak && !npc.isSubmittingRemote) {
-          npc.waterBreakProgress = Math.min(1, npc.waterBreakProgress + dt / 2.2);
+          npc.waterBreakProgress = Math.min(1, npc.waterBreakProgress + dt / 1.5);
         } else {
-          npc.waterBreakProgress = Math.max(0, npc.waterBreakProgress - dt / 2.0);
+          npc.waterBreakProgress = Math.max(0, npc.waterBreakProgress - dt / 1.5);
         }
-        const isWalkingBreak =
-          npc.waterBreakProgress > 0.02 && npc.waterBreakProgress < 0.98;
-        const isAtDispenser = npc.waterBreakProgress >= 0.98;
+        const isWalkingBreak = remoteRoam
+          ? remoteRoam.moving
+          : npc.waterBreakProgress > 0.02 && npc.waterBreakProgress < 0.98;
+        const isAtBreak = npc.waterBreakProgress >= 0.98 && !isWalkingBreak;
 
         if (npc.kenney) {
           npc.kenney.setAnimation(
             npc.isSubmittingRemote || isWalkingBreak
               ? "walk"
-              : isAtDispenser
+              : isAtBreak
               ? "idle"
               : "sit"
           );
@@ -1081,21 +1125,28 @@ export function ExamRoom3D({
             npc.rightArm.rotation.x = p < 0.85 ? sStride * 0.35 : -0.8;
           }
         } else if (npc.waterBreakProgress > 0.01 && npc.group.visible) {
-          const wp = npc.waterBreakProgress;
-          const ease = wp * wp * (3 - 2 * wp);
-          const startX = npc.deskX;
-          const startZ = npc.deskZ + 0.52;
-          const endX = -4.55;
-          const endZ = 3.35;
-          npc.group.position.x = THREE.MathUtils.lerp(startX, endX, ease);
-          npc.group.position.z = THREE.MathUtils.lerp(startZ, endZ, ease);
-          npc.group.position.y = npc.kenney ? 0 : 0;
-          npc.group.rotation.y =
-            wp > 0.9
-              ? -Math.PI / 2
-              : isRemoteBreak
-              ? Math.atan2(endX - startX, endZ - startZ)
-              : Math.atan2(startX - endX, startZ - endZ);
+          if (remoteRoam && isRemoteBreak) {
+            npc.group.position.x += (remoteRoam.x - npc.group.position.x) * 0.2;
+            npc.group.position.z += (remoteRoam.z - npc.group.position.z) * 0.2;
+            npc.group.position.y = 0;
+            npc.group.rotation.y = Math.PI - remoteRoam.yaw;
+          } else {
+            const wp = npc.waterBreakProgress;
+            const ease = wp * wp * (3 - 2 * wp);
+            const startX = npc.deskX;
+            const startZ = npc.deskZ + 0.52;
+            const endX = -4.55;
+            const endZ = 3.35;
+            npc.group.position.x = THREE.MathUtils.lerp(startX, endX, ease);
+            npc.group.position.z = THREE.MathUtils.lerp(startZ, endZ, ease);
+            npc.group.position.y = 0;
+            npc.group.rotation.y =
+              wp > 0.9
+                ? -Math.PI / 2
+                : isRemoteBreak
+                ? Math.atan2(endX - startX, endZ - startZ)
+                : Math.atan2(startX - endX, startZ - endZ);
+          }
         } else {
           npc.group.position.set(npc.deskX, npc.baseY, npc.deskZ + 0.52);
           npc.group.rotation.y = Math.PI;
@@ -1216,22 +1267,76 @@ export function ExamRoom3D({
         handPaper.visible = false;
       }
 
-      if (!s.isSubmitting && s.waterBreakProgress > 0.01) {
-        const wp = s.waterBreakProgress;
-        const ease = wp * wp * (3 - 2 * wp);
-        const standRise = Math.min(1, wp / 0.18);
-        targetCamX = THREE.MathUtils.lerp(seatPos.x, -4.45, ease);
-        targetCamY = THREE.MathUtils.lerp(1.26, 1.56, standRise);
-        targetCamZ = THREE.MathUtils.lerp(seatPos.z, 3.35, ease);
-        if (wp > 0.12 && wp < 0.92) {
-          targetCamY += Math.abs(Math.sin(elapsed * 8.5)) * 0.032;
+      if (!s.isSubmitting && s.isOnWaterBreak) {
+        if (!wasRoamActive) {
+          roamPos.x = pSeatX;
+          roamPos.z = Math.min(4.2, pSeatZ + 0.85);
+          wasRoamActive = true;
         }
+
+        const forwardX = Math.sin(s.yaw);
+        const forwardZ = -Math.cos(s.yaw);
+        const rightX = Math.cos(s.yaw);
+        const rightZ = Math.sin(s.yaw);
+
+        let moveX = 0;
+        let moveZ = 0;
+        if (pressedKeys.has("w") || pressedKeys.has("arrowup")) {
+          moveX += forwardX;
+          moveZ += forwardZ;
+        }
+        if (pressedKeys.has("s") || pressedKeys.has("arrowdown")) {
+          moveX -= forwardX;
+          moveZ -= forwardZ;
+        }
+        if (pressedKeys.has("d") || pressedKeys.has("arrowright")) {
+          moveX += rightX;
+          moveZ += rightZ;
+        }
+        if (pressedKeys.has("a") || pressedKeys.has("arrowleft")) {
+          moveX -= rightX;
+          moveZ -= rightZ;
+        }
+
+        const mag = Math.hypot(moveX, moveZ);
+        const isMoving = mag > 0.01;
+        if (isMoving) {
+          const speed = 2.9 * dt;
+          roamPos.x = Math.max(-5.0, Math.min(5.0, roamPos.x + (moveX / mag) * speed));
+          roamPos.z = Math.max(-4.4, Math.min(4.4, roamPos.z + (moveZ / mag) * speed));
+        }
+
+        targetCamX = roamPos.x;
+        targetCamZ = roamPos.z;
+        targetCamY = 1.56 + (isMoving ? Math.abs(Math.sin(elapsed * 9)) * 0.032 : 0);
+
+        const lookDist = 3.0;
+        const cosP = Math.cos(s.pitch);
         desiredLook.set(
-          THREE.MathUtils.lerp(pSeatX, -5.35, ease),
-          THREE.MathUtils.lerp(0.95, 1.05, ease),
-          THREE.MathUtils.lerp(pSeatZ - 1.5, 3.35, ease)
+          roamPos.x + Math.sin(s.yaw) * cosP * lookDist,
+          targetCamY + Math.sin(s.pitch) * lookDist,
+          roamPos.z - Math.cos(s.yaw) * cosP * lookDist
         );
+
+        const near = Math.hypot(roamPos.x - -5.1, roamPos.z - 3.35) < 1.9;
+        if (near !== wasNearDispenser) {
+          wasNearDispenser = near;
+          onNearDispenserRef.current?.(near);
+        }
+
+        const nowMs = performance.now();
+        if (!contained && onRoamChangeRef.current && nowMs - lastRoamEmitMs > 85) {
+          lastRoamEmitMs = nowMs;
+          onRoamChangeRef.current(roamPos.x, roamPos.z, s.yaw, isMoving);
+        }
       } else if (!s.isSubmitting && s.introProgress >= 1) {
+        if (wasRoamActive) {
+          wasRoamActive = false;
+          if (wasNearDispenser) {
+            wasNearDispenser = false;
+            onNearDispenserRef.current?.(false);
+          }
+        }
         if (s.isViewingPaper) {
           const portraitLift =
             camera.aspect < 1
@@ -1280,6 +1385,8 @@ export function ExamRoom3D({
       document.body.style.cursor = "";
       resizeObserver.disconnect();
       if (!contained) {
+        window.removeEventListener("keydown", onRoamKeyDown);
+        window.removeEventListener("keyup", onRoamKeyUp);
         window.removeEventListener("mousedown", onMouseDown);
         window.removeEventListener("mousemove", onMouseMove);
         window.removeEventListener("mouseup", endDrag);

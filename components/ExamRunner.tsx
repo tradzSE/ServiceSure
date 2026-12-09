@@ -89,7 +89,12 @@ export function ExamRunner({
   const [remoteWaterBreaks, setRemoteWaterBreaks] = useState<
     Record<number, boolean>
   >({});
+  const [remoteRoams, setRemoteRoams] = useState<
+    Record<number, { x: number; z: number; yaw: number; moving: boolean }>
+  >({});
   const [isOnWaterBreak, setIsOnWaterBreak] = useState(false);
+  const [nearDispenser, setNearDispenser] = useState(false);
+  const [drankWater, setDrankWater] = useState(false);
   const [studySecondsSinceBreak, setStudySecondsSinceBreak] = useState(0);
   const [breakRemainingSeconds, setBreakRemainingSeconds] = useState(
     POMODORO_BREAK_SECONDS
@@ -249,6 +254,24 @@ export function ExamRunner({
             ? `SYSTEM: ${who} went for a 5-min water break`
             : `SYSTEM: ${who} returned to their desk`
         );
+      })
+      .on("broadcast", { event: "roam" }, ({ payload }) => {
+        if (
+          !payload ||
+          typeof payload.seatNumber !== "number" ||
+          payload.seatNumber === activeSeat?.seat_number
+        ) {
+          return;
+        }
+        setRemoteRoams((prev) => ({
+          ...prev,
+          [payload.seatNumber]: {
+            x: Number(payload.x) || 0,
+            z: Number(payload.z) || 0,
+            yaw: Number(payload.yaw) || 0,
+            moving: Boolean(payload.moving),
+          },
+        }));
       })
       .on("broadcast", { event: "chat" }, ({ payload }) => {
         if (!payload || typeof payload.text !== "string") return;
@@ -411,6 +434,8 @@ export function ExamRunner({
     if (isSubmittingPaper || isOnWaterBreak) return;
     setIsViewingPaper(false);
     setShowItemSheet(false);
+    setDrankWater(false);
+    setNearDispenser(false);
     setIsOnWaterBreak(true);
     setBreakRemainingSeconds(POMODORO_BREAK_SECONDS);
     if (activeRoom && activeSeat) {
@@ -927,6 +952,17 @@ export function ExamRunner({
         roomSeats={roomSeats}
         remoteLooks={remoteLooks}
         remoteWaterBreaks={remoteWaterBreaks}
+        remoteRoams={remoteRoams}
+        onRoamChange={(x, z, yaw, moving) => {
+          const ch = roomChannelRef.current;
+          if (!ch || !activeSeat) return;
+          ch.send({
+            type: "broadcast",
+            event: "roam",
+            payload: { seatNumber: activeSeat.seat_number, x, z, yaw, moving },
+          });
+        }}
+        onNearDispenserChange={setNearDispenser}
         onLookChange={(yaw, pitch) => {
           const ch = roomChannelRef.current;
           if (!ch || !activeSeat) return;
@@ -1194,23 +1230,55 @@ export function ExamRunner({
         </main>
       ) : isOnWaterBreak ? (
         <main className="pointer-events-none relative z-10 flex flex-1 flex-col items-center justify-end px-4 pb-20 sm:pb-12">
-          <div className="pointer-events-auto animate-pop-badge flex max-w-sm flex-col items-center gap-2.5 rounded-xl border border-cobalt-border bg-sheet/95 px-5 py-4 text-center shadow-[0_12px_32px_rgba(20,23,31,0.18)] backdrop-blur-md">
+          <div className="pointer-events-auto animate-pop-badge flex max-w-md flex-col items-center gap-2.5 rounded-xl border border-cobalt-border bg-sheet/95 px-5 py-4 text-center shadow-[0_12px_32px_rgba(20,23,31,0.18)] backdrop-blur-md">
             <div className="inline-flex items-center gap-2 font-display text-sm font-bold text-cobalt">
               <IconDroplet size={18} stroke={2} />
               <span>
-                Pomodoro Water Break | {formatDuration(breakRemainingSeconds)}
+                Free-Roam Water Break | {formatDuration(breakRemainingSeconds)}
               </span>
             </div>
             <p className="text-xs text-ink-muted">
-              Drink water and rest your eyes for 5 minutes. You will return to your desk when time is up.
+              Walk around the room with WASD or Arrow keys and drag to look. Visit the water dispenser on the left wall!
             </p>
-            <button
-              type="button"
-              onClick={endWaterBreak}
-              className="inline-flex min-h-9 items-center gap-2 rounded-lg bg-cobalt px-4 py-1.5 font-display text-xs font-semibold text-white transition-colors hover:bg-cobalt-hover active:translate-y-px"
-            >
-              Return to Desk
-            </button>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              {nearDispenser && !drankWater && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDrankWater(true);
+                    if (activeRoom && activeSeat) {
+                      setChatMessages((prev) =>
+                        [
+                          ...prev,
+                          {
+                            id: `sys-sip-${Date.now()}`,
+                            kind: "system" as const,
+                            text: `SYSTEM: ${activeSeat.display_name} drank water at the dispenser`,
+                          },
+                        ].slice(-40)
+                      );
+                    }
+                  }}
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-pass-border bg-pass-bg px-3.5 py-1.5 font-display text-xs font-semibold text-pass transition-colors hover:bg-pass hover:text-white"
+                >
+                  <IconDroplet size={14} stroke={2} />
+                  <span>Drink Water</span>
+                </button>
+              )}
+              {drankWater && (
+                <span className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-pass-border bg-pass-bg px-3 py-1.5 text-xs font-semibold text-pass">
+                  <IconCheck size={14} stroke={2} />
+                  <span>Hydrated!</span>
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={endWaterBreak}
+                className="inline-flex min-h-9 items-center gap-2 rounded-lg bg-cobalt px-4 py-1.5 font-display text-xs font-semibold text-white transition-colors hover:bg-cobalt-hover active:translate-y-px"
+              >
+                Return to Desk
+              </button>
+            </div>
           </div>
         </main>
       ) : (
