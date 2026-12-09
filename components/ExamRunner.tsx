@@ -105,8 +105,13 @@ export function ExamRunner({
   const [chatInput, setChatInput] = useState("");
   const [chatOpen, setChatOpen] = useState(true);
   const [unreadChat, setUnreadChat] = useState(false);
+  const [chatCooldownUntil, setChatCooldownUntil] = useState(0);
+  const [chatRateLimitNotice, setChatRateLimitNotice] = useState<string | null>(
+    null
+  );
   const chatScrollRef = useRef<HTMLDivElement>(null);
   const chatInputRef = useRef<HTMLInputElement>(null);
+  const chatSendTimesRef = useRef<number[]>([]);
   const chatOpenRef = useRef(chatOpen);
   useEffect(() => {
     chatOpenRef.current = chatOpen;
@@ -303,12 +308,59 @@ export function ExamRunner({
     }
   }, [chatMessages, chatOpen]);
 
+  useEffect(() => {
+    if (chatCooldownUntil <= 0) return;
+    const tick = () => {
+      const remainingMs = chatCooldownUntil - Date.now();
+      if (remainingMs <= 0) {
+        setChatCooldownUntil(0);
+        setChatRateLimitNotice(null);
+      } else {
+        const secs = Math.ceil(remainingMs / 1000);
+        setChatRateLimitNotice(
+          `Slow down - wait ${secs}s before sending another message.`
+        );
+      }
+    };
+    tick();
+    const id = window.setInterval(tick, 250);
+    return () => window.clearInterval(id);
+  }, [chatCooldownUntil]);
+
   const handleSendChat = (e: React.FormEvent) => {
     e.preventDefault();
     const text = chatInput.trim().slice(0, 160);
     if (!text || !activeRoom) return;
+
+    const now = Date.now();
+    if (now < chatCooldownUntil) {
+      const secs = Math.max(1, Math.ceil((chatCooldownUntil - now) / 1000));
+      setChatRateLimitNotice(
+        `Slow down - wait ${secs}s before sending another message.`
+      );
+      return;
+    }
+
+    const recent = chatSendTimesRef.current.filter((ts) => now - ts < 10_000);
+    const lastSent = recent[recent.length - 1] ?? 0;
+
+    if (now - lastSent < 1200) {
+      const until = lastSent + 1200;
+      setChatCooldownUntil(until);
+      return;
+    }
+
+    if (recent.length >= 4) {
+      const until = now + 5000;
+      setChatCooldownUntil(until);
+      return;
+    }
+
+    chatSendTimesRef.current = [...recent, now];
+    setChatRateLimitNotice(null);
+
     const sender = activeSeat?.display_name ?? "Examinee";
-    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const id = `${now}-${Math.random().toString(36).slice(2, 6)}`;
     setChatMessages((prev) =>
       [...prev, { id, kind: "chat" as const, sender, text }].slice(-40)
     );
@@ -1190,6 +1242,12 @@ export function ExamRunner({
                 )}
               </div>
 
+              {chatRateLimitNotice && (
+                <div className="border-t border-warn-border bg-warn-bg/90 px-2.5 py-1 text-[10px] font-medium text-warn">
+                  {chatRateLimitNotice}
+                </div>
+              )}
+
               <form
                 onSubmit={handleSendChat}
                 className="flex items-center gap-1.5 border-t border-rule bg-paper/75 px-2 py-1.5"
@@ -1210,8 +1268,9 @@ export function ExamRunner({
                 />
                 <button
                   type="submit"
+                  disabled={chatCooldownUntil > 0}
                   aria-label="Send message"
-                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-cobalt text-white transition-colors hover:bg-cobalt-hover"
+                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-cobalt text-white transition-colors hover:bg-cobalt-hover disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <IconSend size={13} stroke={1.85} />
                 </button>
