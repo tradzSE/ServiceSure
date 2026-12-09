@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Analytics } from "@vercel/analytics/next";
 import { Inter, Orbitron, Oxanium, Rajdhani } from "next/font/google";
 import "./globals.css";
 
@@ -59,6 +60,7 @@ export default function RootLayout({
     >
       <body className="min-h-dvh bg-paper text-ink antialiased">
         {children}
+        <Analytics />
       </body>
     </html>
   );
