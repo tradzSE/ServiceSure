@@ -1021,6 +1021,7 @@ export function ExamRoom3D({
         }
 
         const activeHead = npc.kenney?.head ?? npc.head;
+        activeHead.rotation.order = "YXZ";
 
         if (npc.isSubmittingRemote && npc.group.visible) {
           npc.submittingProgress = Math.min(1, npc.submittingProgress + dt / 2.2);
