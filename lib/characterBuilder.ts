@@ -222,10 +222,11 @@ export function createNameplateSprite(label: string): THREE.Sprite {
   const mat = new THREE.SpriteMaterial({
     map: tex,
     transparent: true,
-    depthTest: true,
+    depthTest: false,
   });
   const sprite = new THREE.Sprite(mat);
-  sprite.scale.set(0.84, 0.16, 1);
-  sprite.position.set(0, 1.48, 0);
+  sprite.scale.set(1.18, 0.24, 1);
+  sprite.position.set(0, 1.84, 0);
+  sprite.renderOrder = 10;
   return sprite;
 }
