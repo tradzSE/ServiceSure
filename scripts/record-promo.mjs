@@ -72,8 +72,15 @@ async function recordBrowserDemo() {
 
   const browser = await chromium.launch({
     channel: "chrome",
-    headless: true,
-    args: ["--use-gl=angle", "--use-angle=swiftshader"],
+    headless: false,
+    args: [
+      "--use-gl=angle",
+      "--use-angle=d3d11",
+      "--ignore-gpu-blocklist",
+      "--disable-background-timer-throttling",
+      "--disable-renderer-backgrounding",
+      "--window-size=1280,760",
+    ],
   });
 
   const context = await browser.newContext({
@@ -130,28 +137,28 @@ async function recordBrowserDemo() {
       }
     } else {
       // Public showcase flow (Main Menu -> Settings -> Customize -> Study Guide -> Login 3D Preview)
-      await page.waitForTimeout(2200);
+      await page.waitForTimeout(3000);
 
       const settingsBtn = page.locator("button:has-text('Settings')").first();
       if (await settingsBtn.count()) {
         await settingsBtn.click();
-        await page.waitForTimeout(3000);
+        await page.waitForTimeout(3800);
       }
 
       const customizeBtn = page.locator("button:has-text('Customize')").first();
       if (await customizeBtn.count()) {
         await customizeBtn.click();
-        await page.waitForTimeout(2800);
+        await page.waitForTimeout(3600);
       }
 
       const guideBtn = page.locator("button:has-text('Study Guide')").first();
       if (await guideBtn.count()) {
         await guideBtn.click();
-        await page.waitForTimeout(2800);
+        await page.waitForTimeout(3600);
       }
 
       await page.goto(`${PROMO_URL}/login`, { waitUntil: "networkidle" });
-      await page.waitForTimeout(4500);
+      await page.waitForTimeout(6500);
     }
   } finally {
     await context.close();
@@ -172,12 +179,14 @@ async function mergeVideoAndAudio(videoPath, audioPath) {
     videoPath,
     "-i",
     audioPath,
+    "-vf",
+    "fps=30",
     "-c:v",
     "libx264",
     "-preset",
     "fast",
     "-crf",
-    "20",
+    "18",
     "-pix_fmt",
     "yuv420p",
     "-c:a",
