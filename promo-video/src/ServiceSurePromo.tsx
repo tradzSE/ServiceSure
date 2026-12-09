@@ -2,7 +2,7 @@ import React from "react";
 import {
   AbsoluteFill,
   Audio,
-  Img,
+  OffthreadVideo,
   interpolate,
   spring,
   staticFile,
@@ -19,7 +19,6 @@ interface WordTiming {
 
 interface SceneItem {
   id: string;
-  image: string;
   badge: string;
   title: string;
   subtitle: string;
@@ -288,7 +287,7 @@ export const ServiceSurePromo: React.FC<PromoProps> = ({ variant }) => {
             <div style={{ width: 44 }} />
           </div>
 
-          {/* Screenshot Viewport with Smooth Camera Zoom & Cursor */}
+          {/* Live Browser Recording Viewport with Smooth Camera Zoom & Cursor */}
           <div
             style={{
               position: "relative",
@@ -298,8 +297,9 @@ export const ServiceSurePromo: React.FC<PromoProps> = ({ variant }) => {
               backgroundColor: "#ffffff",
             }}
           >
-            <Img
-              src={staticFile(scene.image)}
+            <OffthreadVideo
+              src={staticFile("assets/demo-live.mp4")}
+              muted
               style={{
                 width: "100%",
                 height: "100%",
@@ -397,7 +397,8 @@ export const ServiceSurePromo: React.FC<PromoProps> = ({ variant }) => {
         </div>
       </div>
 
-      <Audio src={staticFile("assets/voiceover.mp3")} />
+      <Audio src={staticFile("assets/voiceover.mp3")} volume={1} />
+      <Audio src={staticFile("assets/bg-music.mp3")} volume={0.18} loop />
     </AbsoluteFill>
   );
 };
