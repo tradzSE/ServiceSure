@@ -193,34 +193,29 @@ export function buildCharacterRig({
 }
 
 /**
- * Creates a crisp floating 3D nameplate sprite sized cleanly above a mini-character's head.
+ * Creates a pure Roblox-style floating player name sprite (outlined text, no box)
+ * positioned directly above a mini-character's head.
  */
 export function createNameplateSprite(label: string): THREE.Sprite {
   const clean = label.trim().slice(0, 20) || "Examinee";
   const canvas = document.createElement("canvas");
-  canvas.width = 320;
+  canvas.width = 384;
   canvas.height = 72;
   const ctx = canvas.getContext("2d")!;
 
-  ctx.font = "bold 24px sans-serif";
-  const textWidth = ctx.measureText(clean).width;
-  const pillW = Math.min(304, Math.max(108, textWidth + 44));
-  const pillX = (canvas.width - pillW) / 2;
-
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = "rgba(20, 23, 31, 0.84)";
-  ctx.beginPath();
-  ctx.roundRect(pillX, 14, pillW, 44, 22);
-  ctx.fill();
-
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.28)";
-  ctx.lineWidth = 2;
-  ctx.stroke();
-
-  ctx.fillStyle = "#F8FAFC";
+  ctx.font = "700 30px sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(clean, canvas.width / 2, 37);
+
+  // Crisp dark outline + subtle drop shadow for readability without a box
+  ctx.lineJoin = "round";
+  ctx.lineWidth = 7;
+  ctx.strokeStyle = "rgba(15, 18, 26, 0.9)";
+  ctx.strokeText(clean, canvas.width / 2, 36);
+
+  ctx.fillStyle = "#FFFFFF";
+  ctx.fillText(clean, canvas.width / 2, 36);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -230,7 +225,7 @@ export function createNameplateSprite(label: string): THREE.Sprite {
     depthTest: true,
   });
   const sprite = new THREE.Sprite(mat);
-  sprite.scale.set(0.68, 0.16, 1);
-  sprite.position.set(0, 1.52, 0);
+  sprite.scale.set(0.84, 0.16, 1);
+  sprite.position.set(0, 1.48, 0);
   return sprite;
 }
