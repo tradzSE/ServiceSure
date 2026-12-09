@@ -11,6 +11,7 @@ import {
   IconChevronDown,
   IconChevronUp,
   IconClock,
+  IconDroplet,
   IconExternalLink,
   IconFlag,
   IconFlagFilled,
@@ -41,6 +42,8 @@ const ExamRoom3D = dynamic(
 );
 
 const OPTION_LETTERS = ["A", "B", "C", "D"] as const;
+const POMODORO_STUDY_SECONDS = 15 * 60;
+const POMODORO_BREAK_SECONDS = 5 * 60;
 
 interface ExamRunnerProps {
   config: ExamConfig;
@@ -83,6 +86,14 @@ export function ExamRunner({
   const [remoteLooks, setRemoteLooks] = useState<
     Record<number, { yaw: number; pitch: number }>
   >({});
+  const [remoteWaterBreaks, setRemoteWaterBreaks] = useState<
+    Record<number, boolean>
+  >({});
+  const [isOnWaterBreak, setIsOnWaterBreak] = useState(false);
+  const [studySecondsSinceBreak, setStudySecondsSinceBreak] = useState(0);
+  const [breakRemainingSeconds, setBreakRemainingSeconds] = useState(
+    POMODORO_BREAK_SECONDS
+  );
   const [chatMessages, setChatMessages] = useState<
     { id: string; kind: "system" | "chat"; sender?: string; text: string }[]
   >([]);
@@ -215,6 +226,29 @@ export function ExamRunner({
             pitch: Number(payload.pitch) || -0.18,
           },
         }));
+      })
+      .on("broadcast", { event: "break" }, ({ payload }) => {
+        if (
+          !payload ||
+          typeof payload.seatNumber !== "number" ||
+          payload.seatNumber === activeSeat?.seat_number
+        ) {
+          return;
+        }
+        const onBreak = Boolean(payload.onBreak);
+        setRemoteWaterBreaks((prev) => ({
+          ...prev,
+          [payload.seatNumber]: onBreak,
+        }));
+        const who =
+          typeof payload.displayName === "string"
+            ? payload.displayName
+            : `Seat ${payload.seatNumber}`;
+        pushSystemMessage(
+          onBreak
+            ? `SYSTEM: ${who} went for a 5-min water break`
+            : `SYSTEM: ${who} returned to their desk`
+        );
       })
       .on("broadcast", { event: "chat" }, ({ payload }) => {
         if (!payload || typeof payload.text !== "string") return;
@@ -373,12 +407,89 @@ export function ExamRunner({
     }, 2600);
   }, [activeRoom, answers, elapsedSeconds, flagged, isSubmittingPaper, onFinish, questions]);
 
+  const startWaterBreak = useCallback(() => {
+    if (isSubmittingPaper || isOnWaterBreak) return;
+    setIsViewingPaper(false);
+    setShowItemSheet(false);
+    setIsOnWaterBreak(true);
+    setBreakRemainingSeconds(POMODORO_BREAK_SECONDS);
+    if (activeRoom && activeSeat) {
+      roomChannelRef.current?.send({
+        type: "broadcast",
+        event: "break",
+        payload: {
+          seatNumber: activeSeat.seat_number,
+          displayName: activeSeat.display_name,
+          onBreak: true,
+        },
+      });
+      setChatMessages((prev) =>
+        [
+          ...prev,
+          {
+            id: `sys-brk-${Date.now()}`,
+            kind: "system" as const,
+            text: `SYSTEM: ${activeSeat.display_name} went for a 5-min water break`,
+          },
+        ].slice(-40)
+      );
+    }
+  }, [activeRoom, activeSeat, isOnWaterBreak, isSubmittingPaper]);
+
+  const endWaterBreak = useCallback(() => {
+    if (!isOnWaterBreak) return;
+    setIsOnWaterBreak(false);
+    setStudySecondsSinceBreak(0);
+    setBreakRemainingSeconds(POMODORO_BREAK_SECONDS);
+    if (activeRoom && activeSeat) {
+      roomChannelRef.current?.send({
+        type: "broadcast",
+        event: "break",
+        payload: {
+          seatNumber: activeSeat.seat_number,
+          displayName: activeSeat.display_name,
+          onBreak: false,
+        },
+      });
+      setChatMessages((prev) =>
+        [
+          ...prev,
+          {
+            id: `sys-ret-${Date.now()}`,
+            kind: "system" as const,
+            text: `SYSTEM: ${activeSeat.display_name} returned to their desk`,
+          },
+        ].slice(-40)
+      );
+    }
+  }, [activeRoom, activeSeat, isOnWaterBreak]);
+
   useEffect(() => {
     const interval = setInterval(() => {
+      if (isSubmittingPaper) return;
+      if (isOnWaterBreak) {
+        setBreakRemainingSeconds((prev) => {
+          if (prev <= 1) {
+            queueMicrotask(endWaterBreak);
+            return 0;
+          }
+          return prev - 1;
+        });
+        return;
+      }
+
       setElapsedSeconds((prev) => prev + 1);
+      setStudySecondsSinceBreak((prev) => {
+        const next = prev + 1;
+        if (next >= POMODORO_STUDY_SECONDS) {
+          queueMicrotask(startWaterBreak);
+          return 0;
+        }
+        return next;
+      });
     }, 1000);
     return () => clearInterval(interval);
-  }, []);
+  }, [endWaterBreak, isOnWaterBreak, isSubmittingPaper, startWaterBreak]);
 
   useEffect(() => {
     if (config.mode === "timed" && elapsedSeconds >= totalTimeBudget) {
@@ -499,7 +610,9 @@ export function ExamRunner({
       }
 
       if (key === "e") {
-        setIsViewingPaper((prev) => !prev);
+        if (!isOnWaterBreak && !isSubmittingPaper) {
+          setIsViewingPaper((prev) => !prev);
+        }
         return;
       }
 
@@ -808,10 +921,12 @@ export function ExamRunner({
         streak={streak}
         isViewingPaper={isViewingPaper}
         isSubmitting={isSubmittingPaper}
+        isOnWaterBreak={isOnWaterBreak}
         paperScale={paperScale}
         playerSeatNumber={activeSeat?.seat_number ?? 5}
         roomSeats={roomSeats}
         remoteLooks={remoteLooks}
+        remoteWaterBreaks={remoteWaterBreaks}
         onLookChange={(yaw, pitch) => {
           const ch = roomChannelRef.current;
           if (!ch || !activeSeat) return;
@@ -899,6 +1014,27 @@ export function ExamRunner({
                 <IconPlus size={13} stroke={1.75} />
               </button>
             </div>
+
+            <button
+              type="button"
+              onClick={() => (isOnWaterBreak ? endWaterBreak() : startWaterBreak())}
+              disabled={isSubmittingPaper}
+              title="Pomodoro water break (triggers every 15 mins for 5 mins)"
+              className={`hidden items-center gap-1 rounded-md border px-2 py-1 font-mono text-[11px] font-semibold tabular-nums transition-colors sm:inline-flex ${
+                isOnWaterBreak
+                  ? "border-cobalt bg-cobalt-tint text-cobalt"
+                  : "border-rule bg-paper text-ink-muted hover:border-rule-strong hover:text-ink"
+              }`}
+            >
+              <IconDroplet size={13} stroke={1.85} className="text-cobalt" />
+              <span>
+                {isOnWaterBreak
+                  ? `Break ${formatDuration(breakRemainingSeconds)}`
+                  : `Break in ${formatDuration(
+                      Math.max(0, POMODORO_STUDY_SECONDS - studySecondsSinceBreak)
+                    )}`}
+              </span>
+            </button>
 
             <button
               type="button"
@@ -1049,11 +1185,32 @@ export function ExamRunner({
         </aside>
       )}
 
-      {/* Seated 3D Desk Prompt when looking around */}
+      {/* Seated 3D Desk Prompt / Water Break / Submission */}
       {isSubmittingPaper ? (
         <main className="pointer-events-none relative z-10 flex flex-1 flex-col items-center justify-end px-4 pb-16">
           <div className="animate-pop-badge rounded-xl border border-rule bg-sheet px-5 py-3 text-sm font-semibold text-ink shadow-[0_8px_24px_rgba(20,23,31,0.14)]">
             Passing your exam paper to the proctor...
+          </div>
+        </main>
+      ) : isOnWaterBreak ? (
+        <main className="pointer-events-none relative z-10 flex flex-1 flex-col items-center justify-end px-4 pb-20 sm:pb-12">
+          <div className="pointer-events-auto animate-pop-badge flex max-w-sm flex-col items-center gap-2.5 rounded-xl border border-cobalt-border bg-sheet/95 px-5 py-4 text-center shadow-[0_12px_32px_rgba(20,23,31,0.18)] backdrop-blur-md">
+            <div className="inline-flex items-center gap-2 font-display text-sm font-bold text-cobalt">
+              <IconDroplet size={18} stroke={2} />
+              <span>
+                Pomodoro Water Break | {formatDuration(breakRemainingSeconds)}
+              </span>
+            </div>
+            <p className="text-xs text-ink-muted">
+              Drink water and rest your eyes for 5 minutes. You will return to your desk when time is up.
+            </p>
+            <button
+              type="button"
+              onClick={endWaterBreak}
+              className="inline-flex min-h-9 items-center gap-2 rounded-lg bg-cobalt px-4 py-1.5 font-display text-xs font-semibold text-white transition-colors hover:bg-cobalt-hover active:translate-y-px"
+            >
+              Return to Desk
+            </button>
           </div>
         </main>
       ) : (

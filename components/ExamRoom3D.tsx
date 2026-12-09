@@ -27,11 +27,13 @@ interface ExamRoom3DProps {
   streak: number;
   isViewingPaper: boolean;
   isSubmitting?: boolean;
+  isOnWaterBreak?: boolean;
   contained?: boolean;
   paperScale?: number;
   playerSeatNumber?: number;
   roomSeats?: RoomSeat[] | null;
   remoteLooks?: Record<number, { yaw: number; pitch: number }>;
+  remoteWaterBreaks?: Record<number, boolean>;
   onLookChange?: (yaw: number, pitch: number) => void;
   onPaperClick?: () => void;
   paperContent: ReactNode;
@@ -52,6 +54,7 @@ interface CharacterRig {
   nameplateLabel?: string;
   kenney?: KenneyCharacterInstance;
   submittingProgress: number;
+  waterBreakProgress: number;
   isSubmittingRemote: boolean;
   phaseOffset: number;
 }
@@ -240,6 +243,7 @@ function createCharacter(
     deskZ: 0,
     seatNumber: 0,
     submittingProgress: 0,
+    waterBreakProgress: 0,
     isSubmittingRemote: false,
     phaseOffset: Math.random() * Math.PI * 2,
   };
@@ -339,11 +343,13 @@ export function ExamRoom3D({
   streak,
   isViewingPaper,
   isSubmitting = false,
+  isOnWaterBreak = false,
   contained = false,
   paperScale = 1,
   playerSeatNumber = 5,
   roomSeats = null,
   remoteLooks,
+  remoteWaterBreaks,
   onLookChange,
   onPaperClick,
   paperContent,
@@ -356,6 +362,7 @@ export function ExamRoom3D({
   const onPaperClickRef = useRef(onPaperClick);
   const onLookChangeRef = useRef(onLookChange);
   const remoteLooksRef = useRef(remoteLooks);
+  const remoteWaterBreaksRef = useRef(remoteWaterBreaks);
 
   const stateRef = useRef({
     questionIndex,
@@ -363,7 +370,9 @@ export function ExamRoom3D({
     streak,
     isViewingPaper,
     isSubmitting,
+    isOnWaterBreak,
     submitProgress: 0,
+    waterBreakProgress: 0,
     paperScale,
     playerSeatNumber,
     reactionTimer: 0,
@@ -382,6 +391,7 @@ export function ExamRoom3D({
     onPaperClickRef.current = onPaperClick;
     onLookChangeRef.current = onLookChange;
     remoteLooksRef.current = remoteLooks;
+    remoteWaterBreaksRef.current = remoteWaterBreaks;
     roomSeatsRef.current = roomSeats;
   });
 
@@ -395,6 +405,10 @@ export function ExamRoom3D({
       stateRef.current.submitProgress = 0;
     }
   }, [isSubmitting]);
+
+  useEffect(() => {
+    stateRef.current.isOnWaterBreak = isOnWaterBreak;
+  }, [isOnWaterBreak]);
 
   useEffect(() => {
     stateRef.current.playerSeatNumber = playerSeatNumber;
@@ -1014,10 +1028,29 @@ export function ExamRoom3D({
       }
 
       for (const npc of npcs) {
+        const isRemoteBreak = Boolean(
+          remoteWaterBreaksRef.current?.[npc.seatNumber]
+        );
+        if (isRemoteBreak && !npc.isSubmittingRemote) {
+          npc.waterBreakProgress = Math.min(1, npc.waterBreakProgress + dt / 2.2);
+        } else {
+          npc.waterBreakProgress = Math.max(0, npc.waterBreakProgress - dt / 2.0);
+        }
+        const isWalkingBreak =
+          npc.waterBreakProgress > 0.02 && npc.waterBreakProgress < 0.98;
+        const isAtDispenser = npc.waterBreakProgress >= 0.98;
+
         if (npc.kenney) {
-          npc.kenney.setAnimation(npc.isSubmittingRemote ? "walk" : "sit");
+          npc.kenney.setAnimation(
+            npc.isSubmittingRemote || isWalkingBreak
+              ? "walk"
+              : isAtDispenser
+              ? "idle"
+              : "sit"
+          );
           npc.kenney.update(dt);
-          npc.kenney.group.position.y = npc.isSubmittingRemote ? 0 : 0.24;
+          npc.kenney.group.position.y =
+            npc.isSubmittingRemote || npc.waterBreakProgress > 0.02 ? 0 : 0.24;
         }
 
         const activeHead = npc.kenney?.head ?? npc.head;
@@ -1047,7 +1080,25 @@ export function ExamRoom3D({
             npc.leftArm.rotation.x = p < 0.85 ? -sStride * 0.35 : -0.8;
             npc.rightArm.rotation.x = p < 0.85 ? sStride * 0.35 : -0.8;
           }
+        } else if (npc.waterBreakProgress > 0.01 && npc.group.visible) {
+          const wp = npc.waterBreakProgress;
+          const ease = wp * wp * (3 - 2 * wp);
+          const startX = npc.deskX;
+          const startZ = npc.deskZ + 0.52;
+          const endX = -4.55;
+          const endZ = 3.35;
+          npc.group.position.x = THREE.MathUtils.lerp(startX, endX, ease);
+          npc.group.position.z = THREE.MathUtils.lerp(startZ, endZ, ease);
+          npc.group.position.y = npc.kenney ? 0 : 0;
+          npc.group.rotation.y =
+            wp > 0.9
+              ? -Math.PI / 2
+              : isRemoteBreak
+              ? Math.atan2(endX - startX, endZ - startZ)
+              : Math.atan2(startX - endX, startZ - endZ);
         } else {
+          npc.group.position.set(npc.deskX, npc.baseY, npc.deskZ + 0.52);
+          npc.group.rotation.y = Math.PI;
           const t = elapsed + npc.phaseOffset;
           const remoteLook = remoteLooksRef.current?.[npc.seatNumber];
           if (remoteLook) {
@@ -1103,11 +1154,18 @@ export function ExamRoom3D({
       streakLight.intensity +=
         (targetStreakIntensity - streakLight.intensity) * 0.1;
 
+      if (s.isOnWaterBreak && !s.isSubmitting) {
+        s.waterBreakProgress = Math.min(1, s.waterBreakProgress + dt / 2.2);
+      } else {
+        s.waterBreakProgress = Math.max(0, s.waterBreakProgress - dt / 2.0);
+      }
+
       const targetPaperScale = 0.0009 * s.paperScale;
       const nextScale =
         cssPaper.scale.x + (targetPaperScale - cssPaper.scale.x) * 0.18;
       cssPaper.scale.set(nextScale, nextScale, nextScale);
-      paperEl.style.opacity = s.isSubmitting ? "0" : "1";
+      paperEl.style.opacity =
+        s.isSubmitting || s.waterBreakProgress > 0.02 ? "0" : "1";
 
       const easeOut = 1 - Math.pow(1 - s.introProgress, 3);
       const standPos = new THREE.Vector3(pSeatX, 1.68, pSeatZ + 1.45);
@@ -1158,7 +1216,22 @@ export function ExamRoom3D({
         handPaper.visible = false;
       }
 
-      if (!s.isSubmitting && s.introProgress >= 1) {
+      if (!s.isSubmitting && s.waterBreakProgress > 0.01) {
+        const wp = s.waterBreakProgress;
+        const ease = wp * wp * (3 - 2 * wp);
+        const standRise = Math.min(1, wp / 0.18);
+        targetCamX = THREE.MathUtils.lerp(seatPos.x, -4.45, ease);
+        targetCamY = THREE.MathUtils.lerp(1.26, 1.56, standRise);
+        targetCamZ = THREE.MathUtils.lerp(seatPos.z, 3.35, ease);
+        if (wp > 0.12 && wp < 0.92) {
+          targetCamY += Math.abs(Math.sin(elapsed * 8.5)) * 0.032;
+        }
+        desiredLook.set(
+          THREE.MathUtils.lerp(pSeatX, -5.35, ease),
+          THREE.MathUtils.lerp(0.95, 1.05, ease),
+          THREE.MathUtils.lerp(pSeatZ - 1.5, 3.35, ease)
+        );
+      } else if (!s.isSubmitting && s.introProgress >= 1) {
         if (s.isViewingPaper) {
           const portraitLift =
             camera.aspect < 1
